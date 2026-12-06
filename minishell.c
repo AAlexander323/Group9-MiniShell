@@ -95,14 +95,45 @@ int handle_builtin(char *args[]) {
 
 		return 1;
 	}
+	//command is not a built in
 	return 0;
 }   
 
 void execute_command(char *args[], int background) {
 	 /* TODO: fork, execvp, handle errors, wait for foreground
 	child or print background PID. */
-	(void)args; (void)background;
-	puts("Command execution not implemented.");
+	pid_t pid = fork();
+	
+	if (pid < 0) {			//fork failed
+
+		perror("fork");
+		return;
+	}
+	else if(pid == 0) { 		//child process
+
+		//execute the requested command
+		execvp(args[0], args);
+		
+		//reached if execution fails
+		perror("execvp");
+		_exit(127);
+	}
+	else {				//parent process			
+		
+		if (background) {	//checks to see if user used ampersand
+					
+			printf("Background PID: %ld\n", (long)pid);	//prints process id of background program
+		}	
+		else {
+			//wait for the foreground process
+			while (waitpid(pid, NULL, 0) == -1) {		//waitpid waits for child process to finish, the while loop retrues the waiting process if it fails due to interrupt
+				if (errno != EINTR) {			//if the error is anything beside interrupt (EINTR) print error and exit waiting process
+					perror("waitpid");
+					break;
+				}
+			}
+		}
+	}
 }
 
 void execute_redirect(char *args[]) {
