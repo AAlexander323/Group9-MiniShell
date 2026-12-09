@@ -147,8 +147,74 @@ void execute_pipe(char *args[]) {
 	/* TODO: split arguments; pipe; fork two children;
 	connect stdout and stdin; close unused descriptors;
 	execvp both commands; parent waits for both. */
-	(void)args;
-	puts("Pipe execution not implemented.");
+	
+	/* split arguments*/
+	int i = 0;
+	while (strcmp(args[i], "|") != 0)
+		i++;
+	char** left = args;
+	char** right = args[i + i];
+
+	/*pipe*/
+	int fd[2];
+	if (pipe(fd) == -1) {
+		perror("execute_pipe(): pipe");
+		return;
+	}
+	
+	/* fork two children; connect stdout and stdin*/
+	pid_t pid1 = fork(); /* first child*/
+	if (pid1 == -1) {
+		perror("execute_pipe(): fork");
+		close(fd[0]);
+		close(fd[1]);
+		return;
+	}
+	
+	if (pid1 == 0) { /*stdout - write side of the pipe*/
+		if (dup2(fd[1], stdout_fileno) == -1) {
+			perror("execute_pipe:write dup2");
+			_exit(1);
+		}
+		/* close unused descriptors*/
+		close(fd[0]);
+		close(fd[1]);
+		/* execvp both commands*/
+		execvp(left[0], left);
+		exec_failed(left[0]);
+
+		wait_for(pid1);
+		return;
+	}
+
+	pid_t pid2 = fork(); /*second child*/
+	if (pid2 == -1) {
+		perror("execute_pipe(): fork");
+		close(fd[0]);
+		close(fd[1]);
+		return;
+	}
+
+	if (pid2 == 0) { /*stdin - read side of pipe*/
+		if (dup2(fd[1], stdin_fileno) == -1) {
+			perror("execute_pipe:read dup2");
+			_exit(1);
+		}
+		/* close unused descriptors*/
+		close(fd[0]);
+		close(fd[1]);
+		/* execvp both commands*/
+		execvp(right[0], right);
+		exec_failed(right[0]);
+
+		wait_for(pid2);
+		return;
+	}
+	/*parents wait for both*/
+	close(fd[0]);
+	close(fd[1]);
+	wait_for(pid1);
+	wait_for(pid2);
 }
 
 void reap_background(void) {
