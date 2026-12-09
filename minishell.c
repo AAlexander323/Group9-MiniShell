@@ -219,5 +219,12 @@ void execute_pipe(char *args[]) {
 
 void reap_background(void) {
 	/* TODO: use waitpid with WNOHANG in a loop. */
+	/*Declare variables*/
+	int status;
+	pid_t pid;
+	/*use waitpid with wnohang in a loop*/
+	while ((pid = waitpid(-1, kstatus, WNOHANG)) > 0)
+		printf("[%d] done\n", (int)pid);
+	/*pid == 0: children still running; -1: none left*/
 } 
 
